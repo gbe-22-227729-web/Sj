@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>프리미엄 편의점 클릭커 시뮬레이터</title>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            /* 배경: 파랑-하양 그라데이션 */
+            background: linear-gradient(135deg, #ADD8E6, #FFFFFF); 
+            color: #333;
+        }
+
+        .game-container {
+            width: 900px;
+            height: 600px;
+            border: 5px solid #004d40;
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+            display: flex;
+            position: relative;
+            background-color: #f0f8ff; /* 연한 하늘색 배경 */
+        }
+
+        /* 80% 클릭 및 UI 영역 */
+        .main-action-area {
+            width: 80%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+            background: linear-gradient(to bottom right, #f0f8ff, #e0ffff);
+        }
+
+        /* 20% 상점/업그레이드 영역 */
+        .shop-container {
+            width: 20%;
+            background-color: #36454F; /* 어두운 차콜색 배경 */
+            color: white;
+            padding: 10px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+        }
+
+        .stats-panel {
+            width: 100%;
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 1.1em;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-around;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* 진상 이벤트 메시지 스타일 */
+        #eventMessage {
+            color: #FF4500; /* 주황색 */
+            font-size: 1.5em;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px #000;
+            margin-bottom: 10px;
+            height: 30px; /* 공간 확보 */
+        }
+
+        .click-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+            width: 100%;
+            padding-bottom: 50px;
+        }
+
+        /* 편의점 직원 아이콘 */
+        .scene-elements {
+            font-size: 100px; /* 아이콘 크기 키움 */
+            margin-bottom: 40px;
+        }
+        .employee-icon {
+            transition: transform 0.1s;
+        }
+        .employee-icon.shaking {
+            animation: shake 0.5s infinite;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            25% { transform: translate(-1px, -2px) rotate(-1deg); }
+            50% { transform: translate(-3px, 0px) rotate(1deg); }
+            75% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -1px) rotate(-1deg); }
+        }
+
+        .click-button {
+            background-color: #FFD700; /* 금색 버튼 */
+            color: #333;
+            padding: 25px 50px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.8em;
+            cursor: pointer;
+            transition: background-color 0.1s;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            font-weight: bold;
+        }
+
+        .click-button:active {
+            background-color: #e6c200;
+            transform: scale(0.98);
+        }
+
+        .side-actions {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .side-button {
+            padding: 15px 25px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background-color: #00CED1; /* 청록색 버튼 */
+            color: white;
+            font-weight: bold;
+            transition: background-color 0.1s;
+        }
+
+        .upgrade-button {
+            padding: 10px;
+            font-size: 0.9em;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: #DC143C; /* 진홍색 버튼 */
+            color: white;
+            transition: background-color 0.1s;
+            text-align: left;
+        }
+
+        .upgrade-button:hover:not(:disabled) {
+            background-color: #b50b2f;
+        }
+
+        .upgrade-button:disabled {
+            background-color: #696969;
+            cursor: not-allowed;
+        }
+
+        /* 팝업 텍스트 */
+        .popup-text {
+            position: absolute;
+            color: gold;
+            font-weight: bold;
+            font-size: 1.5em;
+            pointer-events: none;
+            animation: fade-up 1s ease-out;
+            opacity: 0;
+            z-index: 10;
+        }
+
+        @keyframes fade-up {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-50px); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container" id="gameContainer">
+        
+        <div class="main-action-area">
+            
+            <div class="stats-panel">
+                <span>매출: $<span id="moneyDisplay">0</span></span>
+                <span>XP: <span id="xpDisplay">0</span></span>
+                <span>클릭당 $: $<span id="clickValueDisplay">10</span></span>
+                <span>알바: <span id="employeeCount">0</span>명</span>
+                <span>자동 매출: $<span id="autoMoneyDisplay">10</span>/초</span>
+            </div>
+
+            <div id="eventMessage"></div>
+
+            <div class="click-center">
+                
+                <div class="scene-elements">
+                    <span class="employee-icon" id="employeeIcon">😄</span>
+                </div>
+                
+                <button class="click-button" onclick="handleMainClick(event)">손님 계산하기</button>
+                
+                <div class="side-actions">
+                    <button class="side-button" onclick="handleSideClick(event)">재고 채우기 (+<span id="xpGainDisplay">1</span> XP)</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="shop-container">
+            <h2>💸 업그레이드</h2>
+            
+            <button class="upgrade-button" id="hireButton" onclick="hireEmployee()">
+                알바 고용: $<span id="hireCostDisplay">1000</span> (클릭 $ x2)
+            </button>
+
+            <button class="upgrade-button" id="posUpgradeButton" onclick="upgradeClickValue()">
+                POS 업그레이드: $<span id="upgradeCostDisplay">50</span> (클릭 $ +1)
+            </button>
+
+            <button class="upgrade-button" id="autoRobotButton" onclick="buyAutoRobot()">
+                자동 재고 로봇: $<span id="autoRobotCostDisplay">5000</span> (+1 자동 $)
+            </button>
+
+            <button class="upgrade-button" id="displayUpgradeButton" onclick="upgradeDisplay()">
+                냉장고 확장: $<span id="displayUpgradeCostDisplay">2000</span> (+1 자동 $ 효율)
+            </button>
+
+            <button class="upgrade-button" id="skillButton" onclick="activateSkill()" disabled>
+                광속 계산 (XP: <span id="skillCostDisplay">50</span>)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- 게임 변수 설정 ---
+        let money = 0;
+        let xp = 0;
+        let baseClickValue = 10;  // 터치당 10원으로 설정
+        let employeeCount = 0;  
+        let autoMoneyRate = 10;   
+        let autoEfficiency = 1; 
+
+        let mainClickCount = 0;   // 메인 클릭 횟수 카운터
+        const JINSANG_THRESHOLD = 777; // 진상 이벤트 발생 조건
+        let isJinsangActive = false; // 진상 이벤트 활성화 여부
+
+        // --- 비용 및 증감률 ---
+        let hireCost = 1000;
+        let upgradeCost = 50;
+        let autoRobotCost = 5000;
+        let displayUpgradeCost = 2000;
+        let xpGain = 1;
+        let skillCost = 50;
+        let skillActive = false;
+        
+        // --- DOM 요소 ---
+        const moneyDisplay = document.getElementById('moneyDisplay');
+        const xpDisplay = document.getElementById('xpDisplay');
+        const clickValueDisplay = document.getElementById('clickValueDisplay');
+        const employeeCountDisplay = document.getElementById('employeeCount');
+        const autoMoneyDisplay = document.getElementById('autoMoneyDisplay');
+        const xpGainDisplay = document.getElementById('xpGainDisplay');
+        const eventMessage = document.getElementById('eventMessage');
+        const employeeIcon = document.getElementById('employeeIcon');
+        
+        const hireCostDisplay = document.getElementById('hireCostDisplay');
+        const upgradeCostDisplay = document.getElementById('upgradeCostDisplay');
+        const autoRobotCostDisplay = document.getElementById('autoRobotCostDisplay');
+        const displayUpgradeCostDisplay = document.getElementById('displayUpgradeCostDisplay');
+        const skillCostDisplay = document.getElementById('skillCostDisplay');
+
+        const hireButton = document.getElementById('hireButton');
+        const posUpgradeButton = document.getElementById('posUpgradeButton');
+        const autoRobotButton = document.getElementById('autoRobotButton');
+        const displayUpgradeButton = document.getElementById('displayUpgradeButton');
+        const skillButton = document.getElementById('skillButton');
+
+
+        // --- 함수: 클릭당 획득 금액 계산 ---
+        function getCurrentClickValue() {
+            // 알바 고용 시 (1 + 알바수) 배 증가
+            return baseClickValue * (1 + employeeCount); 
+        }
+        
+        // --- 함수: UI 업데이트 ---
+        function updateUI() {
+            moneyDisplay.textContent = money.toLocaleString();
+            xpDisplay.textContent = xp.toLocaleString();
+            
+            // 현재 클릭당 수익에 진상 보너스/스킬 보너스를 적용한 최종 금액 표시
+            let currentClickRate = getCurrentClickValue();
+            if (isJinsangActive) {
+                currentClickRate *= 100;
+            }
+            if (skillActive) {
+                currentClickRate *= 3;
+            }
+
+            clickValueDisplay.textContent = getCurrentClickValue().toLocaleString(); // 기본 클릭당 수익만 표시
+            employeeCountDisplay.textContent = employeeCount.toLocaleString();
+            autoMoneyDisplay.textContent = (autoMoneyRate * autoEfficiency).toLocaleString();
+
+            hireCostDisplay.textContent = hireCost.toLocaleString();
+            upgradeCostDisplay.textContent = upgradeCost.toLocaleString();
+            autoRobotCostDisplay.textContent = autoRobotCost.toLocaleString();
+            displayUpgradeCostDisplay.textContent = displayUpgradeCost.toLocaleString();
+            skillCostDisplay.textContent = skillCost.toLocaleString();
+
+            // 버튼 활성화/비활성화
+            hireButton.disabled = money < hireCost;
+            posUpgradeButton.disabled = money < upgradeCost;
+            autoRobotButton.disabled = money < autoRobotCost;
+            displayUpgradeButton.disabled = money < displayUpgradeCost;
+            skillButton.disabled = xp < skillCost || skillActive;
+
+            // 스킬 버튼 텍스트
+            skillButton.textContent = skillActive ? '광속 계산 (활성화!)' : `광속 계산 (XP: ${skillCost})`;
+
+            // 진상 이벤트 메시지 및 아이콘 상태 업데이트
+            if (isJinsangActive) {
+                eventMessage.textContent = "🚨 진상 손님 등장! (1분간 수익 100배) 🚨";
+                employeeIcon.classList.add('shaking');
+            } else {
+                eventMessage.textContent = `진상까지 남은 클릭: ${JINSANG_THRESHOLD - mainClickCount}`;
+                employeeIcon.classList.remove('shaking');
+            }
+        }
+
+        // --- 함수: 진상 이벤트 시작 ---
+        function startJinsangEvent() {
+            if (isJinsangActive) return;
+
+            isJinsangActive = true;
+            mainClickCount = 0; // 카운트 초기화
+            updateUI();
+
+            // 60초 후 이벤트 종료
+            setTimeout(() => {
+                isJinsangActive = false;
+                updateUI();
+                eventMessage.textContent = "진상 손님 퇴장! 평소 업무로 복귀합니다.";
+            }, 60000); // 60초 = 60000ms
+        }
+
+        // --- 함수: 메인 클릭 (매출) ---
+        function handleMainClick(event) {
+            
+            // 1. 진상 이벤트 체크 및 시작
+            mainClickCount++;
+            if (mainClickCount >= JINSANG_THRESHOLD && !isJinsangActive) {
+                startJinsangEvent();
+            }
+
+            // 2. 클릭당 획득 금액 계산
+            let clickGain = getCurrentClickValue();
+            
+            // 진상 이벤트 활성화 시 100배 보너스 적용
+            if (isJinsangActive) {
+                clickGain *= 100;
+            }
+
+            // 광속 계산 스킬 활성화 시 3배 부스트 적용
+            if (skillActive) {
+                clickGain *= 3; 
+            }
+            
+            money += clickGain;
+            
+            updateUI();
+            showPopupText(event.clientX, event.clientY, `+$${clickGain}`, isJinsangActive ? 'red' : 'gold');
+        }
+
+        // --- (나머지 함수들은 이전과 동일) ---
+        function handleSideClick(event) {
+            xp += xpGain;
+            updateUI();
+            showPopupText(event.clientX, event.clientY, `+${xpGain} XP`, 'cyan');
+        }
+        
+        function hireEmployee() {
+            if (money >= hireCost) {
+                money -= hireCost;
+                employeeCount += 1;
+                hireCost = Math.floor(hireCost * 1.5); 
+                updateUI();
+            }
+        }
+
+        function upgradeClickValue() {
+            if (money >= upgradeCost) {
+                money -= upgradeCost;
+                baseClickValue += 1; 
+                upgradeCost = Math.floor(upgradeCost * 1.5); 
+                updateUI();
+            }
+        }
+
+        function buyAutoRobot() {
+            if (money >= autoRobotCost) {
+                money -= autoRobotCost;
+                autoMoneyRate += 1; 
+                autoRobotCost = Math.floor(autoRobotCost * 1.8);
+                updateUI();
+            }
+        }
+
+        function upgradeDisplay() {
+            if (money >= displayUpgradeCost) {
+                money -= displayUpgradeCost;
+                autoEfficiency += 1; 
+                displayUpgradeCost = Math.floor(displayUpgradeCost * 1.7);
+                updateUI();
+            }
+        }
+        
+        function activateSkill() {
+            if (xp >= skillCost && !skillActive) {
+                xp -= skillCost;
+                skillActive = true;
+                updateUI();
+                
+                setTimeout(() => {
+                    skillActive = false;
+                    updateUI();
+                }, 10000); 
+            }
+        }
+
+        function showPopupText(x, y, text, color) {
+            const popup = document.createElement('div');
+            popup.className = 'popup-text';
+            popup.textContent = text;
+            popup.style.color = color;
+            
+            const rect = document.body.getBoundingClientRect();
+            popup.style.left = `${x}px`;
+            popup.style.top = `${y - 30}px`;
+            
+            document.body.appendChild(popup);
+            
+            popup.addEventListener('animationend', () => {
+                popup.remove();
+            });
+        }
+        
+        // --- 자동 매출 처리 루프 ---
+        setInterval(() => {
+            const autoGain = autoMoneyRate * autoEfficiency; 
+            if (autoGain > 0) {
+                money += autoGain;
+            }
+            updateUI();
+        }, 1000); 
+
+
+        // --- 게임 초기화 및 시작 ---
+        updateUI();
+    </script>
+
+</body>
+</html>
